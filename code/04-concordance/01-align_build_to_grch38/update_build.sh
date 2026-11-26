@@ -1,5 +1,8 @@
 #!/bin/sh
 
+source ~/bash_aliases.sh
+echo "Update build using $(plink --version)"
+
 #A script for updating a binary ped file using one of Will's strand files
 #NRR 17th Jan 2012
 
@@ -23,26 +26,34 @@ echo Output stem is $outstem
 chr_file=$strand_file.chr
 pos_file=$strand_file.pos
 flip_file=$strand_file.flip
+
+echo Slice the chr file
 cat $strand_file | cut -f 1,2 > $chr_file
+
+echo Slice the pos file
 cat $strand_file | cut -f 1,3 > $pos_file
+
+echo Slice the flip file
 cat $strand_file | awk '{if ($5=="-") print $0}' | cut -f 1 > $flip_file
 
 #Because Plink only allows you to update one attribute at a time, we need lots of temp
 #Plink files
-temp_prefix=TEMP_FILE_XX72262628_
-temp1=$temp_prefix"1"
-temp2=$temp_prefix"2"
-temp3=$temp_prefix"3"
+# MOD: change temp_prefix and remove temp3
+temp_prefix=${outstem}_TEMP_FILE
+temp1="${temp_prefix}_1"
+temp2="${temp_prefix}_2"
 
-#1. Apply the chr
-plink --noweb --allow-no-sex --bfile $stem --update-map $chr_file --update-chr --make-bed --out $temp1
-#2. Apply the pos
-plink --noweb --allow-no-sex --bfile $temp1 --update-map $pos_file --make-bed --out $temp2
-#3. Apply the flip
-plink --noweb --allow-no-sex --bfile $temp2 --flip $flip_file --make-bed --out $temp3
-#4. Extract the SNPs in the pos file, we don't want SNPs that aren't in the strand file
-plink --noweb --allow-no-sex --bfile $temp3 --extract $pos_file --make-bed --out $outstem
+echo "1. Apply the chr AND 2. Apply the pos"
+# MOD: combine commands for chr and pos updates
+plink --allow-no-sex --bfile $stem --update-chr $chr_file --update-map $pos_file --make-bed --out $temp1
 
-#Now delete any temporary artefacts produced
-rm -f $temp_prefix*
+echo "3. Apply the flip"
+plink --allow-no-sex --bfile $temp1 --flip $flip_file --make-bed --out $temp2
 
+echo "4. Extract the SNPs in the pos file" # we don't want SNPs that aren't in the strand file
+plink --allow-no-sex --bfile $temp2 --extract $pos_file --make-bed --out $outstem
+
+# MOD: keep temp logs from intermediate operations
+rm -f $temp_prefix*.bed
+rm -f $temp_prefix*.bim
+rm -f $temp_prefix*.fam
