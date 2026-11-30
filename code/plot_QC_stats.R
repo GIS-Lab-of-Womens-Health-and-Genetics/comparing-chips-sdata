@@ -97,7 +97,7 @@ grid_histogram <- function(arr_prefix, ext_type, colname, xlab, bins, xticks, in
 
 # sample-level call rate
 grid_histogram(arr_prefix, ".imiss", "F_MISS",
-               xlab = "Sample-level call rate",
+               xlab = "Sample-level call rate for participant samples (N = 90)",
                bins = seq(0.97, 1, by = 0.001),
                xticks = seq(0.97, 1, by = 0.005),
                inv = TRUE, # 1 - missing rate
@@ -107,7 +107,7 @@ grid_histogram(arr_prefix, ".imiss", "F_MISS",
 
 # variant-level call rate
 grid_histogram(arr_prefix, ".lmiss", "F_MISS",
-               xlab = "Variant-level call rate",
+               xlab = "Variant-level call rate for participant samples (N = 90)",
                bins = seq(0, 1, by = 0.01),
                xticks = seq(0, 1, by = 0.1),
                # scales = "free_y",
@@ -119,7 +119,7 @@ grid_histogram(arr_prefix, ".lmiss", "F_MISS",
 
 # minor allele frequency (note: some variants MAF = NA, ignored in plot)
 grid_histogram(arr_prefix, ".frq", "MAF",
-               xlab = "Minor allele frequency",
+               xlab = "Minor allele frequency for participant samples (N = 90)",
                bins = seq(0, 0.5, by = 0.005),
                xticks = seq(0, 0.5, by = 0.05),
                scales = "free_y",
