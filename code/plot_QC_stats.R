@@ -1,9 +1,12 @@
-library(tidyverse)
+library(R.utils)
+library(dplyr)
+library(ggplot2)
 
 # define constants
 arr_prefix <- c("Axiom", "GDA", "GSA", "OncoArray")
-arr_size <- c(581424, 1904599, 654027, 499170)
-names(arr_size) <- arr_prefix
+arr_size <- sapply(arr_prefix, function(arr)
+  countLines(paste0("data/genotyping_arrays/", arr, "_genotyped.bim"))
+)
 
 # helper function to read stats outputs
 get_arr_df <- function(arr, ext_type, colname){

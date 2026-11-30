@@ -9,19 +9,22 @@ getRversion()
 # may need to run renv::restore() on first time use
 renv::status()
 
-library(tidyverse)
 library(radmixture)
+library(R.utils)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(ggnewscale)
 library(RColorBrewer)
 library(cowplot)
-library(ggnewscale)
 
-# initialise data constants
-geno_data_dir <- "data/genotyping_arrays"
+
+# define constants
 arr_prefix <- c("Axiom", "GDA", "GSA", "OncoArray")
-arr_size <- c(581424, 1904599, 654027, 499170)
-names(arr_size) <- arr_prefix
+arr_size <- sapply(arr_prefix, function(arr)
+  countLines(paste0("data/genotyping_arrays/", arr, "_genotyped.bim"))
+)
 
-pt_withdrawn <- c("WHS408", "WHS526")
 ctrl_cell_lines <- c("WHS427", "WHS428", "WHS452", "WHS453", "WHS502", "WHS503", "WHS527", "WHS528")
 
 
@@ -89,7 +92,7 @@ process_line <- function(line, map_table) {
   pt_data$sex <- factor(pt_data$sex, levels = 1:2, labels = c("male", "female"))
 
   # remove control cell lines / withdrawn consent
-  if (pt_data[["FID"]] %in% c(ctrl_cell_lines, pt_withdrawn)) gene_df <- NULL
+  if (pt_data[["FID"]] %in% ctrl_cell_lines) gene_df <- NULL
 
   # 2 x allele calls for each variant in the .map file ('0' = no call);
   gene_data <- sapply(1:nrow(map_table), function(i) paste(line_data[6 + (2*i-1):(2*i)], collapse = ''))
@@ -175,9 +178,8 @@ plot_anc_res <- function(anc_res, dataset) {
 
   # prepare annotations for self-reported ethnic group
   ethnic_group_annot <- pivot_longer(
-    anc_res %>% group_by(ethnic_group) %>% summarise_at(
-      8:(ncol(anc_res)-2),
-      mean
+    anc_res %>% group_by(ethnic_group) %>% summarise(
+      across(8:(ncol(anc_res)-2), mean)
     ),
     anc_col_seq,
     names_to = "anc_cat",

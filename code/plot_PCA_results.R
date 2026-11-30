@@ -1,3 +1,9 @@
+library(dplyr)
+library(ggplot2)
+library(ggnewscale)
+library(RColorBrewer)
+library(cowplot)
+
 # read PCA results
 vec <- read.table("data/PCA_1000G/1000GxGDA_pca.eigenvec", header=T, comment.char="")
 colnames(vec) <- sub("^X.", "", colnames(vec))
