@@ -86,6 +86,7 @@ grid_histogram <- function(arr_prefix, ext_type, colname, xlab, bins, xticks, in
 
   if (!is.null(filename)) {
     png(file = filename, width = 7, height = 5, units = "in", res = 600)
+    print(p)
     dev.off()
   } else print(p)
 }

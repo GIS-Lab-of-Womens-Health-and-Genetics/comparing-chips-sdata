@@ -133,10 +133,10 @@ legend <- get_legend(
 # save plot
 SIZE_UNIT <- 4
 rw <- c(0.05, NUM_SUB, 0.5, 0.05)
-png(file = sprintf("figures/fig1-pca_ancestry_1000g_superpop.png", NUM_SUB), width = sum(rw) * SIZE_UNIT, height = 2 * SIZE_UNIT, units = "in", res = 600)
+png(file = "figures/fig1-pca_ancestry_1000g_superpop.png", width = sum(rw) * SIZE_UNIT, height = 2 * SIZE_UNIT, units = "in", res = 600)
 plot_grid(
   NULL, panels, legend, NULL,
-  align = "v", nrow = 1,
+  align = "v", axis = "t", nrow = 1,
   rel_widths = rw
 )
 dev.off()
