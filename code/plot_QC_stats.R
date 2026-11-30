@@ -7,7 +7,7 @@ names(arr_size) <- arr_prefix
 
 # helper function to read stats outputs
 get_arr_df <- function(arr, ext_type, colname){
-  filename <- paste0(arr, ext_type)
+  filename <- paste0("data/qc_stats/", arr, "_stats", ext_type)
   df <- read.table(filename, header = TRUE)
   df$arr <- arr
   return(df[,c("arr", colname)])

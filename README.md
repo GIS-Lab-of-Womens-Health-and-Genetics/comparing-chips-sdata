@@ -16,6 +16,35 @@ The data described in the manuscript can be found on the European Genome-phenome
 See EGA's step-by-step guide for requesting data access [here](https://ega-archive.org/access/request-data/how-to-request-data/). 
 Data access is subject to approval by a data access committee ([EGAC00001003639](https://ega-archive.org/dacs/EGAC00001003639)), and requires the completion of a Data Access Agreement (DAA).
 
+### File structure in `data/` directory
+The following file structure is assumed for the `data/` directory so that the scripts in the `code/` directory will run correctly. 
+Final outputs are saved to the `figures/` directory and shown in subsequent sections of this README.
+
+- `data/genotyping_arrays/`: PLINK 1 binary files from the genotyping arrays dataset ([EGAD00010002834](https://ega-archive.org/datasets/EGAD00010002834))
+- `data/demographics.csv`: CSV containing demographic information for N = 90 participant samples, downloaded from either dataset ([EGAD50000002806](https://ega-archive.org/datasets/EGAD50000002806), [EGAD00010002834](https://ega-archive.org/datasets/EGAD00010002834))
+- `data/control_replicate_IDs.txt`: supplied to `plink --remove` to exclude control cell line replicates from all analysis
+- `data/PCA_1000G/`: "2016-05-05 primary release (build 37, 2504 samples)" from the [1000G Phase 3 PLINK 2.0 resource](https://www.cog-genomics.org/plink/2.0/resources#phase3_1kg)
+- `data/radmixture_datasets/`: Dodecad K7b reference dataset from the [radmixture github]("https://github.com/wegene-llc/radmixture/raw/master/data")
+
+```
+├── code/
+├── figures/
+└── data/
+    ├── genotyping_arrays/
+    │   ├── Axiom_genotyped.bed, Axiom_genotyped.bim, Axiom_genotyped.fam
+    │   ├── GDA_genotyped.bed, GDA_genotyped.bim, GDA_genotyped.fam
+    │   ├── GSA_genotyped.bed, GSA_genotyped.bim, GSA_genotyped.fam
+    │   └── OncoArray_genotyped.bed, OncoArray_genotyped.bim, OncoArray_genotyped.fam
+    ├── PCA_1000G/
+    │   ├── phase3_corrected.psam
+    │   ├── all_phase3.pgen.zst
+    │   └── all_phase3.pvar.zst
+    ├── radmixture_datasets/
+    │   ├── K7b.7.F.RData
+    │   └── K7b.alleles.RData
+    ├── demographics.csv
+    └── control_replicate_IDs.txt
+```
 
 ## Software versions  
 Code in this repository was developed with the following software:

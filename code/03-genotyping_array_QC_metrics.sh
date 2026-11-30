@@ -7,18 +7,18 @@ proj_dir=$(realpath "$(dirname $0)/..")
 cd $proj_dir
 echo "Running $0 from $(pwd)"
 
-cd data/genotyping_arrays
+data_dir="data/genotyping_arrays"
+out_dir="data/qc_stats"
+mkdir -p $out_dir
 
 # Get PLINK statistics
-geno_arrs=( "GDA" "GSA" "OncoArray" "Axiom" )
+geno_arrs=( "Axiom" "GDA" "GSA" "OncoArray" )
 for arr in "${geno_arrs[@]}"; do
-  infile="${data_dir}/${arr}_${data_date}"
-  out_prefix="$save_dir/${arr}_QC_$DATESTR"
-
-  $plink --bfile ${arr}_2025-02-17_clean \
+  $plink --bfile "${data_dir}/${arr}_genotyped" \
     --freq --missing --hardy --check-sex \
-    --out ${arr}_stats
+    --allow-extra-chr \
+    --out "${out_dir}/${arr}_stats"
 done
 
 # Plot QC stats for all arrays
-Rscript plot_QC_stats.R
+Rscript "code/plot_QC_stats.R"

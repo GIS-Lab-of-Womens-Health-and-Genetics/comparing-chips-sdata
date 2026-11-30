@@ -11,22 +11,23 @@ cd $proj_dir
 echo "Running $0 from $(pwd)"
 
 #### 1. Apply QC filters to GDA data
-cd data/genotyping_arrays
+data_dir="data/genotyping_arrays"
+out_dir="data/PCA_1000G"
+mkdir -p $out_dir
 
 $plink \
-    --bfile data/genotyping_arrays/GDA_2025-02-17_clean \
+    --bfile "${data_dir}/GDA_genotyped" \
     --geno 0.05 --maf 0.01 --hwe 0.0000001 --snps-only just-acgt \
     --make-bed \
-    --out GDA_QC # for PCA 1000G
+    --out "${out_dir}/GDA_QC" # for PCA 1000G
 
 $plink \
-    --bfile GDA_QC \
+    --bfile "${out_dir}/GDA_QC" \
     --recode \
-    --out GDA_QC_recode # for radmixture K7b dodecad
+    --out "${out_dir}/GDA_QC_recode" # for radmixture K7b dodecad
 
-
-#### 2. Download 1000G phase 3 build 37 from $plink 2.0 resources - https://www.cog-genomics.org/plink/2.0/resources#phase3_1kg
-cd ../plink_pca_1000g
+#### 2. Download 1000G phase 3 build 37 from PLINK 2.0 resources -"2016-05-05 primary release (build 37, 2504 samples)" https://www.cog-genomics.org/plink/2.0/resources#phase3_1kg
+cd $out_dir
 
 # rename psam
 mv phase3_corrected.psam all_phase3.psam
@@ -38,16 +39,15 @@ $plink2 --zst-decompress all_phase3.pgen.zst all_phase3.pgen
 $plink2 --pfile all_phase3 vzs --max-alleles 2 --make-bed --out 1000g_phase3_b37
 
 # select subset of common SNPs from 1000G data, based on GDA SNPs after QC
-$plink2 --bfile 1000g_phase3_b37 --extract ../genotyping_arrays/GDA_QC.bim --make-bed --geno 0.05 --maf 0.001 --chr 1-22 --out 1000g_GDA_subset
-
+$plink2 --bfile 1000g_phase3_b37 --extract GDA_QC.bim --make-bed --geno 0.05 --maf 0.001 --chr 1-22 --out 1000g_GDA_subset
 
 #### 3. Merge 1000G and GDA_QC data (subset of common biallelic variants)
 # initial merge: creates .missnp file of variants with >2 alleles
-$plink --bfile 1000g_GDA_subset --bmerge ../genotyping_arrays/GDA_QC --make-bed --out 1000GxGDA
+$plink --bfile 1000g_GDA_subset --bmerge GDA_QC --make-bed --out 1000GxGDA
 
 # exclude variants with >2 alleles from 1000G and GDA data
 $plink --bfile 1000g_GDA_subset --exclude 1000GxGDA-merge.missnp --make-bed --out temp-1000G
-$plink --bfile ../genotyping_arrays/GDA_QC --exclude 1000GxGDA-merge.missnp --make-bed --out temp-GDA_QC
+$plink --bfile GDA_QC --exclude 1000GxGDA-merge.missnp --make-bed --out temp-GDA_QC
 
 # remerge data after removing variants with 3+ alleles
 $plink --bfile temp-1000G --bmerge temp-GDA_QC --make-bed --out 1000GxGDA

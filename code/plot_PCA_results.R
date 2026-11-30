@@ -1,9 +1,9 @@
 # read PCA results
-vec <- read.table("data/plink_pca_1000g/1000GxGDA_pca.eigenvec", header=T, comment.char="")
+vec <- read.table("data/PCA_1000G/1000GxGDA_pca.eigenvec", header=T, comment.char="")
 colnames(vec) <- sub("^X.", "", colnames(vec))
 
 # read 1000G sample data (super-population phenotype)
-sample <- read.table("data/plink_pca_1000g/all_phase3.psam", header = T, comment.char="")
+sample <- read.table("data/PCA_1000G/all_phase3.psam", header = T, comment.char="")
 colnames(sample) <- sub("^X.", "", colnames(sample))
 
 

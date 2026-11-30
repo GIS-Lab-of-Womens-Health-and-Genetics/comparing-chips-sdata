@@ -1,3 +1,6 @@
+# Data and intermediate outputs
+data/ 
+
 # History files
 .Rhistory
 .Rapp.history

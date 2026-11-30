@@ -17,11 +17,9 @@ library(ggnewscale)
 
 # initialise data constants
 geno_data_dir <- "data/genotyping_arrays"
-arr_prefix <- c("PreCIPV1", "GDA", "GSA", "OncoArray")
+arr_prefix <- c("Axiom", "GDA", "GSA", "OncoArray")
 arr_size <- c(581424, 1904599, 654027, 499170)
 names(arr_size) <- arr_prefix
-
-file_suffix <- "_2025-02-17_clean"
 
 pt_withdrawn <- c("WHS408", "WHS526")
 ctrl_cell_lines <- c("WHS427", "WHS428", "WHS452", "WHS453", "WHS502", "WHS503", "WHS527", "WHS528")
@@ -30,7 +28,7 @@ ctrl_cell_lines <- c("WHS427", "WHS428", "WHS452", "WHS453", "WHS502", "WHS503",
 #### 2. Set up radmixture
 # reformat plink binary data into radmixture compatible format
 map_table <- read.table(
-  file.path(geno_data_dir, "GDA_QC_recode.map"),
+  "data/PCA_1000G/GDA_QC_recode.map",
   col.names = c(
     "chr", # Chromosome code. PLINK 1.9 also permits contig names here, but most older programs do not.
     "varID", # Variant identifier
@@ -43,7 +41,7 @@ summary(map_table)
 
 # radmixture reference datasets
 radmixture_github_data_url <- "https://github.com/wegene-llc/radmixture/raw/master/data"
-local_radmixture_dir <- "data/radmixture_datasets"
+radmixture_dir <- "data/radmixture_datasets"
 radmixture_config <- rbind(
   list(
     dataset = "K7b",
@@ -59,7 +57,7 @@ rownames(radmixture_config) <- radmixture_config[,"dataset"]
 #### 3. Define functions
 # radmixture functions
 init_radmixture_file <- function(filename) {
-  local_filepath <- file.path(local_radmixture_dir, filename)
+  local_filepath <- file.path(radmixture_dir, filename)
   if (!file.exists(local_filepath)) {
     download.file(
       url = paste0(radmixture_github_data_url, "/", filename),
@@ -220,7 +218,10 @@ plot_anc_res <- function(anc_res, dataset) {
     scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Set2"))(length(anc_col_seq))) +
     theme_bw() + theme(axis.title.x = element_text(margin = margin(t = 5)))
 
-  png(file = file.path("figures/admixture_", paste0(dataset, ".png")), width = 9, height = 5, units = "in", res = 600)
+  if (dataset == "K7b") fig_filepath <- "figures/fig2-admixture_dodecad_k7b.png"
+  else fig_filepath <- file.path(radmixture_dir, paste0("admixture_", dataset, ".png"))
+
+  png(file = fig_filepath, width = 9, height = 5, units = "in", res = 600)
   print(p)
   dev.off()
 
@@ -231,7 +232,7 @@ plot_anc_res <- function(anc_res, dataset) {
 #### 4. Call functions for admixture analysis + plot resullts
 for (ds in rownames(radmixture_config)) {
   res_filepath <- get_anc_res(
-    ped_filepath = file.path(geno_data_dir, "GDA_QC_recode.ped"),
+    ped_filepath = "data/PCA_1000G/GDA_QC_recode.ped",
     demog_filepath = "data/demographics.csv",
     dataset = ds
   )
