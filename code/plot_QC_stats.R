@@ -101,7 +101,7 @@ grid_histogram(arr_prefix, ".imiss", "F_MISS",
                bins = seq(0.97, 1, by = 0.001),
                xticks = seq(0.97, 1, by = 0.005),
                inv = TRUE, # 1 - missing rate
-               filename = "figures/fig3-sample_level_call_rate.png"
+               filename = "figures/fig4-sample_level_call_rate.png"
 )
 
 
@@ -113,7 +113,7 @@ grid_histogram(arr_prefix, ".lmiss", "F_MISS",
                # scales = "free_y",
                threshold = 0.95, inv = TRUE,
                log_trf = TRUE,
-               filename = "figures/fig4-variant_level_call_rate.png"
+               filename = "figures/fig5-variant_level_call_rate.png"
 )
 
 
@@ -125,5 +125,5 @@ grid_histogram(arr_prefix, ".frq", "MAF",
                scales = "free_y",
                threshold = 0.01,
                annot_left = FALSE,
-               filename = "figures/fig5-minor_allele_freq.png"
+               filename = "figures/fig3-minor_allele_freq.png"
 )

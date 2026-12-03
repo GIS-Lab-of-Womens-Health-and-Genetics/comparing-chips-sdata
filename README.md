@@ -63,7 +63,7 @@ See [package vignette](https://cran.r-project.org/web/packages/renv/vignettes/re
 See [`01-PCA_1000G_superpopulation.sh`](code/01-PCA_1000G_superpopulation.sh).
 
 > **Figure 1: PCA plots comparing genetic data of samples to super-populations in the 1000 Genomes Project**  
-> Using PLINK 1.9, SNP data from the Illumina Infinium Global Diversity Array v1.0 (GDA, GRCh37) with call rate above 0.95, minor allele frequency above 0.01, and Hardy-Weinberg equilibrium p-value above 1e-7 was extracted for all samples. The same SNPs were extracted from the 1000G Phase 3 2016-05-05 primary release (build 37). SNPs in linkage disequilibrium (r2 > 0.2, window size 50, step size 5) and related samples (identity-by-descent proportion > 0.2) were removed. After removing 5,502 non-autosomal SNPs, PCA was conducted on 260,311 variants for 2,542 individuals (90 samples, 2,452 1000G).  
+> Using PLINK 1.9, SNP data from the Illumina Infinium Global Diversity Array v1.0 (GDA, GRCh37) with call rate above 0.95, minor allele frequency above 0.01, and Hardy-Weinberg equilibrium p-value above 1e-7 was extracted for all samples. The same SNPs were extracted from the 1000G Phase 3 2016-05-05 primary release (build 37). SNPs in linkage disequilibrium (r2 > 0.2, window size 50, step size 5) and related samples (identity-by-descent proportion > 0.2) were removed. After removing 5,502 non-autosomal SNPs, PCA was conducted on 260,311 variants for 2,542 individuals (90 participants; 2,452 1000G).  
 > **(a, b)** Principal components analysis (PCA) plots comparing the first PC (PC1) to PC2 and PC3 respectively. Self-reported ethnic groups for samples and super-population for data from the 1000 Genomes Project (1000G) are indicated by colour and shape.  
 > **(c, d)** Magnified views of (a) and (b) respectively to show only the East Asian and South Asian 1000G super-populations. Samples mostly fall along this continuum.  
 > ![figure 1](figures/fig1-pca_ancestry_1000g_superpop.png)
@@ -71,22 +71,22 @@ See [`01-PCA_1000G_superpopulation.sh`](code/01-PCA_1000G_superpopulation.sh).
 ### Admixture analysis with Dodecad K7b dataset
 See [`02-admixture_analysis.R`](code/02-admixture_analysis.R).
 
-> **Figure 2: Admixture analysis of ancestry contributions in samples**  
-> The proportion of ancestry contributions from each population in the Dodecad K7b dataset is shown as a stacked bar plot, with each bar representing one sample. Samples are grouped by self-reported ethnic groups and ordered by ancestry contributions. The Dodecad K7b dataset was selected as it included reference ancestries which were more specific to Eurasia. Admixture analysis8 was conducted using the radmixture R package. Self-reported ethnic groups have appreciable differences in ancestry contributions, but all samples are mostly East/South/West Asian.  
+> **Figure 2: Admixture analysis of ancestry contributions in participant samples (N = 90)**  
+> The proportion of ancestry contributions from each population in the Dodecad K7b dataset is shown as a stacked bar plot, with each bar representing one sample. Samples are grouped by self-reported ethnic groups and ordered by ancestry contributions. The Dodecad K7b dataset was selected as it included reference ancestries which were more specific to Eurasia. Admixture analysis was conducted using the `radmixture` R package. Self-reported ethnic groups have appreciable differences in ancestry contributions, but all samples are mostly East/South/West Asian.  
 > ![figure 2](figures/fig2-admixture_dodecad_k7b.png)
 
 
 ## Quality control metrics for genotyping array data
 See [`03-genotyping_array_QC_metrics.sh`](code/03-genotyping_array_QC_metrics.sh).
 
-> **Figure 3: Histogram of sample-level call rates for each genotyping array**  
-> Sample-level call rate was calculated for variants directly genotyped by each array, using the `--missing` function in PLINK 1.9. The number of samples is shown on the y-axis. All samples had call rates above 0.97 across the arrays, indicating good sample quality.  
-> ![figure 3](figures/fig3-sample_level_call_rate.png)
+> **Figure 3: Histogram of minor allele frequencies for each genotyping array**  
+> Minor allele frequency among the 90 participant samples was calculated for variants directly genotyped by each array, using the `--freq` function in PLINK 1.9. The number of variants is shown on the y-axis. Variants with low MAF are typically excluded from downstream analysis due to the limitations of detecting "rare" variants with genotyping arrays. Variants with MAF below 0.01, the threshold applied in the original publication, are shown in red.  
+> ![figure 3](figures/fig3-minor_allele_freq.png)
 
-> **Figure 4: Histogram of variant-level call rates for each genotyping array**  
-> Variant-level call rate was calculated for variants directly genotyped by each array, using the `--missing` function in PLINK 1.9. The number of variants is shown on the y-axis in log-scale. In the original publication, variants with call rates below 0.95 (shown in red) were excluded as part of quality control measures. Across arrays, almost all variants had high call rates exceeding this threshold and genotyping data was largely retained after QC based on call rates.  
-> ![figure 4](figures/fig4-variant_level_call_rate.png)
+> **Figure 4: Histogram of sample-level call rates for each genotyping array**  
+> Sample-level call rate among the 90 participant samples was calculated for variants directly genotyped by each array, using the `--missing` function in PLINK 1.9. The number of samples is shown on the y-axis. All samples had call rates above 0.97 across the arrays, indicating good sample quality. See Supplementary Table 5 for sample-level genotyping call rates in tabular form.  
+> ![figure 4](figures/fig4-sample_level_call_rate.png)
 
-> **Figure 5: Histogram of minor allele frequencies for each genotyping array**  
-> Minor allele frequency was calculated for variants directly genotyped by each array, using the `--freq` function in PLINK 1.9. The number of variants is shown on the y-axis. In the original publication, variants with minor allele frequency below 0.01 (shown in red) were excluded as part of quality control measures. Most variants had minor allele frequencies exceeding this threshold and were retained. 
-> ![figure 5](figures/fig5-minor_allele_freq.png)
+> **Figure 5: Histogram of variant-level call rates for each genotyping array**  
+> Variant-level call rate was calculated for variants directly genotyped by each array, using the `--missing` function in PLINK 1.9. The number of variants is shown on the y-axis in log-scale. Variants with call rates below 0.95, the threshold applied in the original publication to exclude low quality variants from downstream analysis, are shown in red. Across arrays, almost all variants had high call rates exceeding this threshold.  
+> ![figure 5](figures/fig5-variant_level_call_rate.png)
