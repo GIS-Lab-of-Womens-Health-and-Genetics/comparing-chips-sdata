@@ -211,9 +211,9 @@ plot_anc_res <- function(anc_res, dataset) {
       lineheight = 1
     ) +
     labs(
-      x = "Samples, grouped by self-reported ethnic group",
-      y = "Ancestry contribution",
-      fill = "Ancestry population"
+      x = "Participants, grouped by self-reported ethnic group",
+      y = paste(dataset, "model genetic ancestry components"),
+      fill = paste(dataset, "ancestry population")
     ) +
     scale_x_discrete(breaks = NULL, expand = c(0, 0)) +
     scale_y_continuous(breaks = seq(0, 1, 0.1), limits = c(-0.06, 1), labels = scales::label_percent(), expand = c(0, 0), oob = scales::squish) +
