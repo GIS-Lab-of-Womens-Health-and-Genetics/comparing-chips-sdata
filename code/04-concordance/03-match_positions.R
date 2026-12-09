@@ -1,18 +1,19 @@
 library(dplyr)
 library(tidyr)
 
+source("code/04-concordance/concordance_helpers.R")
+
 get_variants <- function(platform) {
   if (grepl("^lc_wgs", platform)) { # lc_wgs-*
     array <- strsplit(platform, "-")[[1]][2]
     vcf_filepath <- ifelse(
-      is.null(array), 
+      is.null(array),
       # lc-WGS data subset by `bcftools view -R data/positions_subset/regions_file.txt`
       "data/lc_wgs/lcwgs_subset-positions.vcf.gz",
       # lc-WGS data subset by `bcftools view -R data/positions_subset/<array>-grch38.txt`
       paste0("data/lc_wgs/lcwgs_subset-", array, ".vcf.gz")
     )
-    variants <- read.table(gzfile(vcf_filepath), header = FALSE, comment.char = "#")[,1:5]
-    colnames(variants) <- c("CHROM", "POS", "ID", "A1", "A2")
+    variants <- read_vcf(vcf_filepath) %>% select(CHROM, POS, ID, A1, A2)
   } else { # Axiom, GDA, GSA, OncoArray
     bim_filepath <- paste0("data/geno_update_GRCh38/", platform, "_GRCh38_raw_chrM.bim")
     variants <- read.table(
@@ -23,23 +24,6 @@ get_variants <- function(platform) {
   }
   variants <- variants %>% mutate(across(everything(), trimws))
   return(variants)
-}
-
-flip_alleles <- function(allele_str) {
-  if (is.na(allele_str)) {
-    return(NA)
-  } else {
-    flip_str <- sapply(
-      strsplit(allele_str, "")[[1]], function(allele)
-        list(
-          "A" = "T",
-          "T" = "A",
-          "C" = "G",
-          "G" = "C"
-        )[[allele]]
-    )
-    return(paste(flip_str, collapse = ""))
-  }
 }
 
 match_positions <- function(geno_arr) {
