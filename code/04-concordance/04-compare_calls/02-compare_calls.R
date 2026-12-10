@@ -1,5 +1,6 @@
 library(dplyr)
 library(tidyr)
+library(readr)
 library(ggplot2)
 library(cowplot)
 
@@ -146,7 +147,7 @@ concordance_main <- function(geno_arr, sample_IDs) {
     concordant = (wgs == geno)
   )
   print(pt_merged[1:5,])
-  write.csv(pt_merged, paste0("data/concordance/", geno_arr, "-lcwgs_ALL.csv"), row.names = FALSE)
+  write_csv(pt_merged, paste0("data/concordance/", geno_arr, "-lcwgs_ALL.csv.gz"))
 
   # variant-level concordance
   var_concordance <- aggregate_concordance(
@@ -155,13 +156,13 @@ concordance_main <- function(geno_arr, sample_IDs) {
   ) %>%
     arrange(NUM)
   print(summary(var_concordance))
-  write.csv(var_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_variants.csv"), row.names = FALSE)
+  write_csv(var_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_variants.csv.gz"))
 
   # sample-level concordance
   pt_concordance <- aggregate_concordance(pt_merged, group_cols = "sample_ID") %>%
     arrange(pct)
   print(summary(pt_concordance))
-  write.csv(pt_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_participants.csv"), row.names = FALSE)
+  write_csv(pt_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_participants.csv.gz"))
   print(head(pt_concordance)) # sanity check for unexpected drastic differences
 
   return(list(
