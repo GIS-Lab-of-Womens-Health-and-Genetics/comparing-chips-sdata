@@ -28,6 +28,7 @@ convert_to_alleles <- function(vcf_df, allele_cols = c("A1", "A2")) {
   vcf_df <- vcf_df %>% mutate(
     # replace 0/1 with allele codes, sorted alphabetically
     across(matches("^WHS[0-9]{3}$"), ~ case_when(
+      (.x == "./.") ~ NA, # VCF missing genotype call
       (.x == "0/0") ~ paste0(a0, "/", a0),
       (.x == "0/1") | (.x == "1/0") ~ if_else(a0 < a1, paste0(a0, "/", a1), paste0(a1, "/", a0)),
       (.x == "1/1") ~ paste0(a1, "/", a1),
