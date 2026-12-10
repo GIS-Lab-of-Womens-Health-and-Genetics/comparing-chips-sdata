@@ -95,6 +95,20 @@ merge_genotype_calls <- function(match_key, wgs_calls, geno_calls, sample_ID_lis
   return(res_merged)
 }
 
+aggregate_concordance <- function(concordance_df, group_cols) {
+  agg_res <- concordance_df %>%
+    summarise(
+      N = n(),
+      count = sum(concordant, na.rm = TRUE),
+      total = sum(!is.na(concordant)),
+      .by = group_cols
+    ) %>%
+    mutate(
+      pct = count / total * 100
+    )
+  return(agg_res)
+}
+
 concordance_main <- function(geno_arr, sample_IDs) {
   match_key <- read.csv(paste0("data/variant_matching/", geno_arr, "-lcwgs_key.csv"))
   # keep only successful matches
@@ -134,9 +148,27 @@ concordance_main <- function(geno_arr, sample_IDs) {
   print(pt_merged[1:5,])
   write.csv(pt_merged, paste0("data/concordance/", geno_arr, "-lcwgs_ALL.csv"), row.names = FALSE)
 
+  # variant-level concordance
+  var_concordance <- aggregate_concordance(
+    pt_merged, 
+    group_cols = pt_merged %>% select(NUM:match_type) %>% colnames()
+  ) %>%
+    arrange(NUM)
+  print(summary(var_concordance))
+  write.csv(var_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_variants.csv"), row.names = FALSE)
+
+  # sample-level concordance
+  pt_concordance <- aggregate_concordance(pt_merged, group_cols = "sample_ID") %>%
+    arrange(pct)
+  print(summary(pt_concordance))
+  write.csv(pt_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_participants.csv"), row.names = FALSE)
+  print(head(pt_concordance)) # sanity check for unexpected drastic differences
+
   return(list(
     sample_IDs = sample_IDs,
-    concordance = pt_merged
+    concordance = pt_merged,
+    var_concordance = var_concordance,
+    pt_concordance = pt_concordance
   ))
 }
 
