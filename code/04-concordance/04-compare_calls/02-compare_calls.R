@@ -34,7 +34,7 @@ get_genotype_calls <- function(platform) {
   }
   vcf_df <- read_vcf(vcf_filepath)
   # additional processing for lc-WGS subsets
-  if (is_wgs_subset) { 
+  if (is_wgs_subset) {
     vcf_df <- vcf_df %>% mutate(
       ID = paste(CHROM, POS, A1, A2, sep = ":"), # set ID
       across(matches("^WHS[0-9]{3}$"), function(sample) sub("(:[^:]+){3}", "", sample)) # FORMAT = GT:AD:DP:GQ
@@ -216,6 +216,54 @@ save_concordance_summary <- function(concordance_df, platform_names, summary_fil
     }
   }
   write_csv(output, summary_filepath, col_names = FALSE)
+
+  return(pull(output, var = value, name = desc))
+}
+
+histogram_variant_concordance <- function(var_concordance, num_overlap_var, total_var_list) {
+  # histogram: distribution of variant-level concordance
+  pct_stats <- get_summary_stats(var_concordance, "pct")
+  cat(prettyNum(num_overlap_var, big.mark = ","), "overlapping variants", end = " ")
+  for (plat in names(total_var_list)) {
+    num_total_var <- total_var_list[plat]
+    if (is.na(num_total_var) | num_total_var == 0) next
+    cat("(", round(num_overlap_var/num_total_var*100, 1), "% ", plat, " variants)", sep = "", end = " ")
+  }
+  cat("\n")
+
+  pct_stats$label <- with(pct_stats, paste0(
+    "Median: ", format(median, digits=3, nsmall=2, big.mark=",", scientific=FALSE),
+    "% (IQR: ", format(Q1, digits=3, nsmall=2, big.mark=",", scientific=FALSE), "% - ",
+    format(Q3, digits=3, nsmall=2, big.mark=",", scientific=FALSE), "%)",
+    "\n",
+    "Mean: ", format(mean, digits=3, nsmall=2, big.mark=",", scientific=FALSE),
+    "% (SD: ", format(SD, digits=3, nsmall=2, big.mark=",", scientific=FALSE), "%)"
+  ))
+  plot <- ggplot(var_concordance, aes(x = pct, y = after_stat(count) / nrow(var_concordance))) +
+    geom_histogram(fill = "darkslategrey", breaks = seq(0, 100, 5)) +
+    geom_label(
+      data = pct_stats, mapping = aes(x = -Inf, y = Inf, label = label), inherit.aes = FALSE,
+      vjust = "top", hjust = "left",
+      border.colour = "darkgrey", alpha = 0.6, label.r = unit(0, "lines"),
+      label.padding = unit(0.4, "lines"), size = 3.75
+    ) +
+    scale_x_continuous(limits = c(0, 100), breaks = seq(0, 100, 10), expand = c(0, 2)) +
+    scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.1), expand = c(0, 0.02)) +
+    labs(x = "Genotype concordance (%)", y = "Proportion of variants", title = paste(names(total_var_list), collapse = " & "), subtitle = paste(prettyNum(num_overlap_var, big.mark = ","), "unique overlapping variants")) +
+    theme_bw() + theme(plot.subtitle = element_text(size = 10), panel.background = element_rect(colour = "darkgrey"))
+
+  return(plot)
+}
+
+histogram_sample_concordance <- function(sample_concordance, plot_title = "") {
+  # histogram: distribution of sample-level concordance
+  plot <- ggplot(sample_concordance, aes(x = pct)) +
+    geom_histogram(fill = "lightgrey", colour = "darkslategrey", breaks = seq(0, 100, 5)) +
+    scale_x_continuous(limits = c(0, 100), breaks = seq(0, 100, 10), expand = c(0, 2)) +
+    scale_y_continuous(limits = c(0, 90), breaks = seq(0, 100, 5), minor_breaks = seq(0, 100), expand = c(0, 2)) +
+    labs(x = "Genotype concordance (%)", y = "Samples", title = plot_title) +
+    theme_bw()
+  return(plot)
 }
 
 concordance_main <- function(platform1, platform2, sample_IDs) {
@@ -296,7 +344,7 @@ for (pair in c(
   sample_IDs <- res$sample_IDs
 
   # save final concordance summary
-  save_concordance_summary(
+  res_summary <- save_concordance_summary(
     concordance_df = res$concordance,
     platform_names = pair,
     summary_filepath = paste0("data/concordance/", res$pairname, "_summary.csv"),
@@ -305,4 +353,22 @@ for (pair in c(
       "Sample-level concordance (%)" = get_summary_stats(res$pt_concordance, "pct")
     )
   )
+
+  # plot histogram for distribution of concordance aggregated by variants
+  var_hist <- histogram_variant_concordance(
+    res$var_concordance,
+    num_overlap_var = res_summary[["Total overlapping variants (final successful matches)"]],
+    total_var_list = sapply(pair, function(p) unname(arr_size[p]))
+  )
+  var_hist_list[[res$pairname]] <- var_hist
+
+  # plot histogram for distribution of concordance aggregated by participant samples
+  pt_hist <- histogram_sample_concordance(res$pt_concordance, plot_title = paste(pair[1], "&", pair[2]))
+  pt_hist_list[[res$pairname]] <- pt_hist
 }
+
+# arrange and save histogram panels
+plot_grid(plotlist = var_hist_list, byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
+ggsave("data/concordance/panel_hist_variant_concordance.png", dpi = 300, units = "in", width = 20, height = 8)
+plot_grid(plotlist = pt_hist_list, byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
+ggsave("data/concordance/panel_hist_participant_concordance.png", dpi = 300, units = "in", width = 20, height = 8)
