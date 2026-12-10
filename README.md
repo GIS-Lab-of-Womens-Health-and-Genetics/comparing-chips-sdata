@@ -90,3 +90,18 @@ See [`03-genotyping_array_QC_metrics.sh`](code/03-genotyping_array_QC_metrics.sh
 > **Figure 5: Histogram of variant-level call rates for each genotyping array**  
 > Variant-level call rate was calculated for variants directly genotyped by each array, using the `--missing` function in PLINK 1.9. The number of variants is shown on the y-axis in log-scale. Variants with call rates below 0.95, the threshold applied in the original publication to exclude low quality variants from downstream analysis, are shown in red. Across arrays, almost all variants had high call rates exceeding this threshold.  
 > ![figure 5](figures/fig5-variant_level_call_rate.png)
+
+
+## Cross-platform genotype concordance
+See code for genotype concordance analysis in `code/04-concordance`. Subfolders and scripts are sequentially numbered in order of execution.
+
+> **Table 1: Pairwise cross-platform genotype concordance in participant samples (N = 90)**  
+> All values in this table were extracted from `data/concordance/<platform1>_<platform2>_summary.csv` output by the final script in this directory, [`02-comapre_calls.R`](code/04-concordance/04-compare_calls/02-compare_calls.R). 
+> The columns in the table are listed below along with the `desc` for the corresponding entry in the concordance summary output.  
+> - *Number of unique overlapping variants*: "Total overlapping variants (final successful matches)"
+> - *Total valid comparisons*: "Total valid comparisons"
+> - *Total discordant genotypes*: "Total discordant"
+> - *Total concordant genotypes*: "Total concordant"
+> - *Overall genotype concordance (%)*: "Total concordance rate (%)"
+> - Aggregate statistics for *Variant-level concordance (%)*: "Variant-level concordance (%), <median|Q1|Q3|mean|SD>"
+> - *$N_{100}$*, number of variants with genotypes consistent in both platforms for all samples (i.e. variant-level concordance = 100%): "Variant-level concordance (%), N_100"

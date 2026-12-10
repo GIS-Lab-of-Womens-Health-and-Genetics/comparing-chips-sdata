@@ -1,3 +1,4 @@
+library(R.utils)
 library(dplyr)
 library(tidyr)
 library(readr)
@@ -5,6 +6,12 @@ library(ggplot2)
 library(cowplot)
 
 source("code/04-concordance/concordance_helpers.R")
+
+# define constants
+arr_prefix <- c("Axiom", "GDA", "GSA", "OncoArray")
+arr_size <- sapply(arr_prefix, function(arr)
+  countLines(paste0("data/genotyping_arrays/", arr, "_genotyped.bim"))
+)
 
 get_genotype_calls <- function(platform) {
   if (grepl("^lcwgs", platform)) { # lcwgs-*
@@ -96,6 +103,26 @@ merge_genotype_calls <- function(match_key, wgs_calls, geno_calls, sample_ID_lis
   return(res_merged)
 }
 
+get_summary_stats <- function(df, col, thresholds = NULL) {
+  values <- df[[col]]
+  sum_stats <- data.frame(
+    min = min(values, na.rm = TRUE),
+    Q1 = quantile(values, 0.25, na.rm = TRUE),
+    median = median(values, na.rm = TRUE),
+    Q3 = quantile(values, 0.75, na.rm = TRUE),
+    max = max(values, na.rm = TRUE),
+    mean = mean(values, na.rm = TRUE),
+    SD = sd(values, na.rm = TRUE)
+  )
+  if (!is.null(thresholds)) 
+    for (t in thresholds) {
+      # N_t = number of entries were col value >= t
+      threshold_col <- paste0("N_", t)
+      sum_stats[[threshold_col]] <- sum(values >= t)
+    }
+  return(sum_stats)
+}
+
 aggregate_concordance <- function(concordance_df, group_cols) {
   agg_res <- concordance_df %>%
     summarise(
@@ -108,6 +135,60 @@ aggregate_concordance <- function(concordance_df, group_cols) {
       pct = count / total * 100
     )
   return(agg_res)
+}
+
+save_concordance_summary <- function(concordance_df, summary_filepath, add_sum_stats = NULL) {
+  # variant matching summary
+  matching_summary <- readLines(paste0("data/variant_matching/", geno_arr, "-lcwgs_summary.csv"))
+  matching_summary <- matching_summary[grepl("^#", matching_summary)] # only comment lines
+  matching_summary <- sub("^# ", "", matching_summary) # remove comment character
+  # convert to dataframe
+  matching_summary <- bind_rows(lapply(matching_summary, function(x) {
+    l <- strsplit(x, ": ")[[1]]
+    return(list("desc" = l[1], "value" = as.numeric(l[2])))
+  })) %>%
+    mutate(
+      # change value to number removed (<0), instead of number after removing
+      value = case_when(
+        grepl("^Remove", desc) ~ value - lag(value),
+        desc == "Match FAIL" ~ (-1) * value,
+        .default = value
+      ),
+      # rename desc of final match status counts for clarity
+      desc = case_when(
+        (desc == "Matches") ~ "Initial matches by CHROM, POS",
+        (desc == "FINAL MATCHES") ~ "Deduplicated variant match entries",
+        (desc == "Match FAIL") ~ "Remove variants without successful match",
+        (desc == "Match SUCCESS") ~ "Total overlapping variants (final successful matches)",
+        (desc == "Unique CHROM, POS") ~ "Total unique CHROM, POS among overlapping variants",
+        .default = desc
+      )
+    )
+
+  # concordance summary
+  conc_counts <- table(concordance_df$concordant, useNA = 'always') %>% as.list()
+  conc_valid <- sum(!is.na(concordance_df$concordant))
+  conc_summary <- bind_rows(list(
+    list(desc = "Number of samples checked", value = length(sample_IDs$participant)),
+    list(desc = "Number of comparisons (variants X samples) checked", value = nrow(concordance_df)),
+    list(desc = "Remove invalid comparisons", value = conc_counts$`NA` * (-1)),
+    list(desc = "Total valid comparisons", value = conc_valid),
+    list(desc = "Total concordant", value =  conc_counts$`TRUE`),
+    list(desc = "Total discordant", value = conc_counts$`FALSE`),
+    list(desc = "Total concordance rate (%)", value = conc_counts$`TRUE` / conc_valid * 100)
+  ))
+
+  output <- rbind(matching_summary, conc_summary)
+  if (!is.null(add_sum_stats)) {
+    for (desc_prefix in names(add_sum_stats)) {
+      sum_stats <- add_sum_stats[[desc_prefix]]
+      sum_stats <- sum_stats %>%
+        pivot_longer(everything(), names_to = "desc", values_to = "value") %>%
+        mutate(desc = paste0(desc_prefix, ", ", desc))
+      output <- rbind(output, sum_stats)
+    }
+  }
+  write_csv(output, summary_filepath, col_names = FALSE)
 }
 
 concordance_main <- function(geno_arr, sample_IDs) {
@@ -179,9 +260,20 @@ sample_IDs <- list(
   ctrl_female = paste0("WHS", c(428, 453, 503, 528)),
   ctrl_male = paste0("WHS", c(427, 452, 502, 527))
 )
-for (geno_arr in c("Axiom", "GDA", "GSA", "OncoArray")) {
+for (geno_arr in arr_prefix) {
   print(geno_arr)
+  # calculate genotype concordance (%)
   res <- concordance_main(geno_arr, sample_IDs)
 
   sample_IDs <- res$sample_IDs
+
+  # save final concordance summary
+  save_concordance_summary(
+    concordance_df = res$concordance,
+    summary_filepath = paste0("data/concordance/", geno_arr, "-lcwgs_summary.csv"),
+    add_sum_stats = list(
+      "Variant-level concordance (%)" = get_summary_stats(res$var_concordance, "pct", thresholds = c(100)),
+      "Sample-level concordance (%)" = get_summary_stats(res$pt_concordance, "pct")
+    )
+  )
 }
