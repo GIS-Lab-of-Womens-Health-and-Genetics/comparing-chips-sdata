@@ -1,7 +1,14 @@
+library(R.utils)
 library(dplyr)
 library(tidyr)
 
 source("code/04-concordance/concordance_helpers.R")
+
+# define constants
+arr_prefix <- c("Axiom", "GDA", "GSA", "OncoArray")
+arr_size <- sapply(arr_prefix, function(arr)
+  countLines(paste0("data/genotyping_arrays/", arr, "_genotyped.bim"))
+)
 
 get_variants <- function(platform) {
   if (grepl("^lc_wgs", platform)) { # lc_wgs-*
@@ -206,21 +213,21 @@ dedup_and_summarise_matches <- function(variant_counts, match_res, output_filepa
   # see https://www.cog-genomics.org/plink/1.9/input#missing_genotype
   match_res_dedup <- match_res_dedup %>%
     filter(!(A1 == "0" & A2 == "0"))
-  cat("# Remove invalid", geno_arr, "genotype calls (0,0):", nrow(match_res_dedup), "\n", file = output_filepaths$summary, append = TRUE)
+  cat("# Remove invalid", names(variant_counts)[1], "genotype calls (0,0):", nrow(match_res_dedup), "\n", file = output_filepaths$summary, append = TRUE)
 
   # prioritise clearest successful match + shortest wildcard alleles
   # deduplicate geno variants (CHROM, POS, A1, A2) even if ID unique
   match_res_dedup <- match_res_dedup %>%
     arrange(match_status, match_type, nchar(match_ID)) %>%
     slice_head(by = c(CHROM, POS, A1, A2), n = 1)
-  cat("# Remove duplicate", geno_arr, "variants:", nrow(match_res_dedup), "\n", file = output_filepaths$summary, append = TRUE)
+  cat("# Remove duplicate", names(variant_counts)[1], "variants:", nrow(match_res_dedup), "\n", file = output_filepaths$summary, append = TRUE)
 
   # deduplicate lcwgs variants (match_ID), retain all NA values (match_status = FAIL)
   match_res_dedup <- rbind(
     match_res_dedup %>% filter(!is.na(match_ID)) %>% slice_head(by = match_ID, n = 1),
     match_res_dedup %>% filter(is.na(match_ID))
   ) %>% arrange(NUM)
-  cat("# Remove duplicate lc-WGS variant matches:", nrow(match_res_dedup), "\n", file = output_filepaths$summary, append = TRUE)
+  cat("# Remove duplicate", names(variant_counts)[2], "variant matches:", nrow(match_res_dedup), "\n", file = output_filepaths$summary, append = TRUE)
 
   # print final counts
   cat("# FINAL MATCHES:", nrow(match_res_dedup), "\n", file = output_filepaths$summary, append = TRUE)
@@ -250,7 +257,7 @@ dedup_and_summarise_matches <- function(variant_counts, match_res, output_filepa
   return(match_res_dedup)
 }
 
-match_positions <- function(geno_arr) {
+match_positions_wgs <- function(geno_arr) {
   # read variants
   geno_variants <- get_variants(geno_arr)
   wgs_variants <- get_variants(paste0("lc_wgs-", geno_arr))
@@ -302,7 +309,69 @@ match_positions <- function(geno_arr) {
   )
 }
 
-match_positions("Axiom")
-match_positions("GDA")
-match_positions("GSA")
-match_positions("OncoArray")
+match_positions_geno <- function(platform1, platform2) {
+  # read variants
+  plat1_variants <- get_variants(platform1)
+  plat2_variants <- get_variants(platform2)
+
+  # define output filepaths
+  output_filepaths <- get_output_filepaths(platform1, platform2)
+
+  # initial merge: inner join by CHROM and POS
+  matched_variants <- merge(
+    prep_variants_for_merge(plat1_variants),
+    prep_variants_for_merge(plat2_variants, prefix = "match_"),
+    by = c("CHROM", "POS"),
+    all.x = TRUE,
+    suffixes = c(".plat1", ".plat2")
+  ) %>%
+    relocate(NUM, ID, .before = 1)
+
+  # intermediate columns for variant allele matching: wildcard match
+  # PLINK A1 = 0 if all samples have same genotype (A2 homogeneous)
+  # infer missing allele from IDs in chrom_pos_a1_a2 / chrom:pos:ref:alt format
+  for (pnum in 1:2) {
+    wildcard_col <- paste0("wildcard.plat", pnum)
+    matched_variants[[wildcard_col]] <- infer_wildcard(
+      matched_variants,
+      allele_cols = paste0(c("A1", "A2"), ".plat", pnum),
+      infer_col = c("ID", "match_ID")[pnum]
+    )
+  }
+
+  # matching results: match_status, match_type
+  match_res <- matched_variants %>%
+    validate_matches() %>%
+    # keep only A1/A2 from platform1
+    rename(A1 = "A1.plat1", A2 = "A2.plat1") %>%
+    select(!matches(r"(^A[1-2]\.plat2$)")) %>%
+    # remove wildcard columns
+    select(!matches("wildcard")) %>%
+    # arrange in platform1 variant sequence
+    arrange(NUM)
+
+  # deduplicate and save matching results + save matching summary
+  variant_counts <- list(nrow(plat1_variants), nrow(plat2_variants))
+  names(variant_counts) <- c(platform1, platform2)
+  match_res_dedup <- dedup_and_summarise_matches(
+    variant_counts, match_res, output_filepaths,
+    match_cols = c("match_ID", "match_NUM")
+  )
+
+  cat(
+    nrow(plat1_variants), platform1, "X", nrow(plat2_variants), platform2, "=",
+    nrow(matched_variants), "inner join =", nrow(match_res), "matches =", nrow(match_res_dedup), "final res\n"
+  )
+}
+
+# genotyping arrays vs lc-WGS
+for (geno_arr in arr_prefix) {
+  cat("[", geno_arr, "-", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "]\n")
+  match_positions_wgs(geno_arr)
+}
+
+# genotyping arrays, pairwise: platform1 = smaller array
+for (pair in combn(names(sort(arr_size)), 2, simplify = FALSE)) {
+  cat("[", pair, "-", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "]\n")
+  match_positions_geno(pair[1], pair[2])
+}
