@@ -13,8 +13,14 @@ arr_size <- sapply(arr_prefix, function(arr)
   countLines(paste0("data/genotyping_arrays/", arr, "_genotyped.bim"))
 )
 
+get_filename_stem <- function(platform1, platform2 = "lc-WGS") {
+  return(paste0(platform1, "-", ifelse(platform2 == "lc-WGS", "lcwgs", platform2)))
+}
+
 get_genotype_calls <- function(platform) {
-  if (grepl("^lcwgs", platform)) { # lcwgs-*
+  is_wgs_subset <- grepl("^lcwgs", platform) # lcwgs-*
+  # get VCF filepath
+  if (is_wgs_subset) {
     array <- strsplit(platform, "-")[[1]][2]
     vcf_filepath <- ifelse(
       is.null(array),
@@ -27,6 +33,16 @@ get_genotype_calls <- function(platform) {
     vcf_filepath <- paste0("data/geno_VCF_GRCh38/", platform, "_GRCh38.vcf.gz")
   }
   vcf_df <- read_vcf(vcf_filepath)
+  # additional processing for lc-WGS subsets
+  if (is_wgs_subset) { 
+    vcf_df <- vcf_df %>% mutate(
+      ID = paste(CHROM, POS, A1, A2, sep = ":"), # set ID
+      across(matches("^WHS[0-9]{3}$"), function(sample) sub("(:[^:]+){3}", "", sample)) # FORMAT = GT:AD:DP:GQ
+    )
+  }
+  # select columns
+  vcf_df <- vcf_df %>%
+    select(ID, A1, A2, matches("^WHS[0-9]{3}$"))
   return(vcf_df)
 }
 
@@ -46,43 +62,47 @@ convert_to_alleles <- function(vcf_df, allele_cols = c("A1", "A2")) {
   return(vcf_df)
 }
 
-merge_genotype_calls <- function(match_key, wgs_calls, geno_calls, sample_ID_list = NULL) {
-  # merge lc-WGS with match key
-  wgs_merged <- merge(
+merge_genotype_calls <- function(match_key, plat1_calls, plat2_calls, platform_names = NULL, sample_ID_list = NULL) {
+  # assume platform2 larger and more complete
+  # apply transformations to platform2 + convert to alleles + merge with match key
+  plat2_merged <- merge(
     match_key,
-    wgs_calls,
+    plat2_calls,
     by = "match_ID", all.x = TRUE,
     suffixes = c("", ".matched")
   ) %>%
-    # flip strand if needed, before converting to alleles
-    mutate(across(
-      matches(r"(^A[1-2]\.matched$)"),
-      function(x) if_else(
-        grepl("strand_flip", match_type),
-        sapply(x, flip_alleles),
-        x
-      )
-    )) %>%
+    mutate(
+      # flip strand if needed, before converting to alleles
+      across(
+        matches(r"(^A[1-2]\.matched$)"),
+        function(x) if_else(
+          grepl("strand_flip", match_type),
+          sapply(x, flip_alleles),
+          x
+        )
+      ),
+      is_SNP = (nchar(A1) == 1) & (nchar(A2) == 1)
+    ) %>%
     convert_to_alleles(allele_cols = c("A1.matched", "A2.matched")) %>%
     select(!matches(r"(^A[1-2]\.matched$)"))
 
   # convert PLINK genotype calls to alleles
-  geno_calls <- geno_calls %>%
+  plat1_calls <- plat1_calls %>%
     convert_to_alleles(allele_cols = c("A1", "A2")) %>%
     select(!matches("^A[1-2]$"))
 
   # subset to specified sample_IDs
   if (!is.null(sample_ID_list)) {
-    wgs_merged <- wgs_merged %>% select(!matches("^WHS[0-9]{3}$"), all_of(sample_ID_list))
-    geno_calls <- geno_calls %>% select(!matches("^WHS[0-9]{3}$"), all_of(sample_ID_list))
+    plat2_merged <- plat2_merged %>% select(!matches("^WHS[0-9]{3}$"), all_of(sample_ID_list))
+    plat1_calls <- plat1_calls %>% select(!matches("^WHS[0-9]{3}$"), all_of(sample_ID_list))
   }
 
   # merge genotyping array calls
   res_merged <- merge(
-    wgs_merged, geno_calls,
+    plat2_merged, plat1_calls,
     by = "ID",
     all.x = TRUE,
-    suffixes = c(".wgs", ".geno")
+    suffixes = paste0(".platform", 1:2)
   )
 
   # reformat to 1 variant X 1 sample per row
@@ -99,6 +119,13 @@ merge_genotype_calls <- function(match_key, wgs_calls, geno_calls, sample_ID_lis
     ) %>%
     arrange(NUM, sample_ID) %>%
     select(NUM, ID, match_ID, everything())
+
+  # rename platforms if specified
+  if (!is.null(platform_names) & (length(platform_names) == 2)) {
+    tmp_rename_vec <- paste0("platform", 1:2)
+    names(tmp_rename_vec) <- platform_names
+    res_merged <- res_merged %>% rename(all_of(tmp_rename_vec))
+  }
 
   return(res_merged)
 }
@@ -137,9 +164,9 @@ aggregate_concordance <- function(concordance_df, group_cols) {
   return(agg_res)
 }
 
-save_concordance_summary <- function(concordance_df, summary_filepath, add_sum_stats = NULL) {
+save_concordance_summary <- function(concordance_df, platform_names, summary_filepath, add_sum_stats = NULL) {
   # variant matching summary
-  matching_summary <- readLines(paste0("data/variant_matching/", geno_arr, "-lcwgs_summary.csv"))
+  matching_summary <- readLines(paste0("data/variant_matching/", get_filename_stem(platform_names[1], platform_names[2]), "_summary.csv"))
   matching_summary <- matching_summary[grepl("^#", matching_summary)] # only comment lines
   matching_summary <- sub("^# ", "", matching_summary) # remove comment character
   # convert to dataframe
@@ -191,30 +218,20 @@ save_concordance_summary <- function(concordance_df, summary_filepath, add_sum_s
   write_csv(output, summary_filepath, col_names = FALSE)
 }
 
-concordance_main <- function(geno_arr, sample_IDs) {
-  match_key <- read.csv(paste0("data/variant_matching/", geno_arr, "-lcwgs_key.csv"))
-  # keep only successful matches
-  print(table(match_key$match_status))
-  match_key <- match_key %>% filter(match_status == "SUCCESS")
+concordance_main <- function(platform1, platform2, sample_IDs) {
+  filename_stem <- get_filename_stem(platform1, platform2)
+  match_key <- read.csv(paste0("data/variant_matching/", filename_stem, "_key.csv"))
 
-  # read lc-WGS genotype calls (GT)
-  wgs_calls <- get_genotype_calls(paste0("lcwgs-", geno_arr)) %>%
-    mutate(
-      match_ID = paste(CHROM, POS, A1, A2, sep = ":"),
-      is_SNP = (nchar(A1) == 1) & (nchar(A2) == 1),
-      across(matches("^WHS[0-9]{3}$"), function(sample) sub("(:[^:]+){3}", "", sample)) # FORMAT = GT:AD:DP:GQ
-    ) %>%
-    select(match_ID, A1, A2, is_SNP, matches("^WHS[0-9]{3}$"))
-  print(wgs_calls[1:5,1:10])
-
-  # read genotyping array PLINK genotype calls
-  geno_calls <- get_genotype_calls(geno_arr) %>%
-    select(ID, A1, A2, matches("^WHS[0-9]{3}$"))
-  print(geno_calls[1:5,1:10])
+  # read genotype calls: PLINK (genotyping array) / VCF GT (lc-WGS)
+  plat1_calls <- get_genotype_calls(platform1)
+  print(plat1_calls[1:5,1:10])
+  plat2_calls <- get_genotype_calls(ifelse(platform2 == "lc-WGS", paste0("lcwgs-", platform1), platform2)) %>%
+    rename(match_ID = ID)
+  print(plat2_calls[1:5,1:10])
 
   # only calculate genotype concordance for participants
   if (is.null(sample_IDs$participant)) {
-    pt_ID <- intersect(colnames(geno_calls), colnames(wgs_calls))
+    pt_ID <- intersect(colnames(plat1_calls), colnames(plat2_calls))
     pt_ID <- pt_ID[grepl("^WHS[0-9]{3}$", pt_ID) & !(pt_ID %in% unlist(sample_IDs))]
     sample_IDs$participant <- pt_ID
   }
@@ -222,31 +239,33 @@ concordance_main <- function(geno_arr, sample_IDs) {
 
   # merge genotype calls, determine concordance for each sample X variant (row)
   pt_merged <- merge_genotype_calls(
-    match_key, wgs_calls, geno_calls,
-    sample_ID_list = sample_IDs$participant
+    match_key, plat1_calls, plat2_calls,
+    sample_ID_list = sample_IDs$participant,
+    platform_names = c(platform1, platform2)
   ) %>% mutate(
-    concordant = (wgs == geno)
+    concordant = (get(platform1) == get(platform2))
   )
   print(pt_merged[1:5,])
-  write_csv(pt_merged, paste0("data/concordance/", geno_arr, "-lcwgs_ALL.csv.gz"))
+  write_csv(pt_merged, paste0("data/concordance/", filename_stem, "_ALL.csv.gz"))
 
   # variant-level concordance
   var_concordance <- aggregate_concordance(
-    pt_merged, 
+    pt_merged,
     group_cols = pt_merged %>% select(NUM:match_type) %>% colnames()
   ) %>%
     arrange(NUM)
   print(summary(var_concordance))
-  write_csv(var_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_variants.csv.gz"))
+  write_csv(var_concordance, paste0("data/concordance/", filename_stem, "_variants.csv.gz"))
 
   # sample-level concordance
   pt_concordance <- aggregate_concordance(pt_merged, group_cols = "sample_ID") %>%
     arrange(pct)
   print(summary(pt_concordance))
-  write_csv(pt_concordance, paste0("data/concordance/", geno_arr, "-lcwgs_participants.csv.gz"))
+  write_csv(pt_concordance, paste0("data/concordance/", filename_stem, "_participants.csv.gz"))
   print(head(pt_concordance)) # sanity check for unexpected drastic differences
 
   return(list(
+    pairname = filename_stem,
     sample_IDs = sample_IDs,
     concordance = pt_merged,
     var_concordance = var_concordance,
@@ -260,17 +279,27 @@ sample_IDs <- list(
   ctrl_female = paste0("WHS", c(428, 453, 503, 528)),
   ctrl_male = paste0("WHS", c(427, 452, 502, 527))
 )
-for (geno_arr in arr_prefix) {
-  print(geno_arr)
+
+# save plots for panel figure later
+var_hist_list <- list()
+pt_hist_list <- list()
+pt_bar_list <- list()
+
+for (pair in c(
+  lapply(names(arr_size), function(x) c(x, "lc-WGS")),
+  combn(names(sort(arr_size)), 2, simplify = FALSE)
+)) {
+  cat("[", pair, "-", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "]\n")
   # calculate genotype concordance (%)
-  res <- concordance_main(geno_arr, sample_IDs)
+  res <- concordance_main(pair[1], pair[2], sample_IDs)
 
   sample_IDs <- res$sample_IDs
 
   # save final concordance summary
   save_concordance_summary(
     concordance_df = res$concordance,
-    summary_filepath = paste0("data/concordance/", geno_arr, "-lcwgs_summary.csv"),
+    platform_names = pair,
+    summary_filepath = paste0("data/concordance/", res$pairname, "_summary.csv"),
     add_sum_stats = list(
       "Variant-level concordance (%)" = get_summary_stats(res$var_concordance, "pct", thresholds = c(100)),
       "Sample-level concordance (%)" = get_summary_stats(res$pt_concordance, "pct")
