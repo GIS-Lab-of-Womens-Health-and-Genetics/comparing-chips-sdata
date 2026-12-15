@@ -357,21 +357,27 @@ for (pair in c(
     )
   )
 
+  # determine platform display sequence in plot titles
+  PLATFORM_SEQ <- c(names(arr_size), "lc-WGS")
+  if (which(pair[1] == PLATFORM_SEQ) < which(pair[2] == PLATFORM_SEQ)) title_plat_seq <- pair
+  else title_plat_seq <- pair[c(2,1)]
+
   # plot histogram for distribution of concordance aggregated by variants
   var_hist <- histogram_variant_concordance(
     res$var_concordance,
     num_overlap_var = res_summary[["Total overlapping variants (final successful matches)"]],
-    total_var_list = sapply(pair, function(p) unname(arr_size[p]))
+    total_var_list = sapply(title_plat_seq, function(p) unname(arr_size[p]))
   )
   var_hist_list[[res$pairname]] <- var_hist
 
   # plot histogram for distribution of concordance aggregated by participant samples
-  pt_hist <- histogram_sample_concordance(res$pt_concordance, plot_title = paste(pair[1], "&", pair[2]))
+  pt_hist <- histogram_sample_concordance(res$pt_concordance, plot_title = paste(title_plat_seq[1], "&", title_plat_seq[2]))
   pt_hist_list[[res$pairname]] <- pt_hist
 }
 
 # arrange and save histogram panels
-plot_grid(plotlist = var_hist_list, byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
+PLOT_SEQ <- c(9,8,5,1,10,7,2,6,3,4)
+plot_grid(plotlist = var_hist_list[PLOT_SEQ], byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
 ggsave("data/concordance/panel_hist_variant_concordance.png", dpi = 300, units = "in", width = 20, height = 8)
-plot_grid(plotlist = pt_hist_list, byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
+plot_grid(plotlist = pt_hist_list[PLOT_SEQ], byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
 ggsave("data/concordance/panel_hist_participant_concordance.png", dpi = 300, units = "in", width = 20, height = 8)
