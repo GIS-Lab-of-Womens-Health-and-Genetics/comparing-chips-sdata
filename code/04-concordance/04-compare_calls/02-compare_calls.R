@@ -81,7 +81,7 @@ merge_genotype_calls <- function(match_key, plat1_calls, plat2_calls, platform_n
           x
         )
       ),
-      is_SNP = (nchar(A1) == 1) & (nchar(A2) == 1)
+      TEMP_is_SNP = (nchar(A1) == 1) & (nchar(A2) == 1)
     ) %>%
     convert_to_alleles(allele_cols = c("A1.matched", "A2.matched")) %>%
     select(!matches(r"(^A[1-2]\.matched$)"))
@@ -89,6 +89,7 @@ merge_genotype_calls <- function(match_key, plat1_calls, plat2_calls, platform_n
   # convert PLINK genotype calls to alleles
   plat1_calls <- plat1_calls %>%
     convert_to_alleles(allele_cols = c("A1", "A2")) %>%
+    mutate(TEMP_is_SNP = (nchar(A1) == 1) & (nchar(A2) == 1)) %>%
     select(!matches("^A[1-2]$"))
 
   # subset to specified sample_IDs
@@ -103,7 +104,9 @@ merge_genotype_calls <- function(match_key, plat1_calls, plat2_calls, platform_n
     by = "ID",
     all.x = TRUE,
     suffixes = paste0(".platform", 1:2)
-  )
+  ) %>%
+  mutate(is_SNP = (TEMP_is_SNP.platform1 & TEMP_is_SNP.platform2)) %>%
+  select(!matches("^TEMP_is_SNP\\.platform[1-2]$"))
 
   # reformat to 1 variant X 1 sample per row
   # allele columns: wgs, geno
