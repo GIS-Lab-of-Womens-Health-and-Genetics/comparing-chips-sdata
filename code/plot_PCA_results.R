@@ -1,6 +1,16 @@
+library(dplyr)
+library(ggplot2)
+library(ggnewscale)
+library(RColorBrewer)
+library(cowplot)
+
 # read PCA results
 vec <- read.table("data/PCA_1000G/1000GxGDA_pca.eigenvec", header=T, comment.char="")
 colnames(vec) <- sub("^X.", "", colnames(vec))
+
+vals <- as.numeric(readLines("data/PCA_1000G/1000GxGDA_pca.eigenval"))
+exp_var_labels <- paste0("PC", 1:length(vals), " (", round(vals / sum(vals) * 100, 1), "%)")
+names(exp_var_labels) <- paste0("PC", 1:length(vals))
 
 # read 1000G sample data (super-population phenotype)
 sample <- read.table("data/PCA_1000G/all_phase3.psam", header = T, comment.char="")
@@ -89,9 +99,9 @@ plot_pca <- function(ref_pca, sample_pca, pc = 1:2, xlims = NULL, ylims = NULL, 
     new_scale_colour() +
     # geom_point(data = sample_pca, mapping = aes(x = get(pc[1]), y = get(pc[2]), shape = ethnic_group), colour = "grey20", size = 2.5, alpha = 1, stroke = 1.05) +
     geom_point(data = sample_pca, mapping = aes(x = get(pc[1]), y = get(pc[2]), shape = ethnic_group, colour = ethnic_group), size = 2.2, alpha = 0.9, stroke = 1) +
-    scale_shape_manual(values = 2:0, name = "Sample ethnic group", breaks=c("Chinese", "Malay", "Indian")) +
-    scale_colour_brewer(palette = "Set1", name = "Sample ethnic group", breaks=c("Chinese", "Malay", "Indian")) +
-    labs(x = pc[1], y = pc[2]) +
+    scale_shape_manual(values = 2:0, name = "Participant ethnic group", breaks=c("Chinese", "Malay", "Indian")) +
+    scale_colour_brewer(palette = "Set1", name = "Participant ethnic group", breaks=c("Chinese", "Malay", "Indian")) +
+    labs(x = exp_var_labels[pc[1]], y = exp_var_labels[pc[2]]) +
     theme_bw() + theme(aspect.ratio = 1, legend.position = legend_pos)
 
   if (!is.null(xlims)) p <- p + xlim(xlims[1], xlims[2])

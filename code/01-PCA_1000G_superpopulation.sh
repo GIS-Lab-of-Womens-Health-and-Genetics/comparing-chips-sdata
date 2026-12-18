@@ -17,6 +17,7 @@ mkdir -p $out_dir
 
 $plink \
     --bfile "${data_dir}/GDA_genotyped" \
+    --remove "data/control_replicate_IDs.txt"\
     --geno 0.05 --maf 0.01 --hwe 0.0000001 --snps-only just-acgt \
     --make-bed \
     --out "${out_dir}/GDA_QC" # for PCA 1000G

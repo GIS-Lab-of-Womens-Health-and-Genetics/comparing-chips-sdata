@@ -15,6 +15,7 @@ mkdir -p $out_dir
 geno_arrs=( "Axiom" "GDA" "GSA" "OncoArray" )
 for arr in "${geno_arrs[@]}"; do
   $plink --bfile "${data_dir}/${arr}_genotyped" \
+    --remove "data/control_replicate_IDs.txt"\
     --freq --missing --hardy --check-sex \
     --allow-extra-chr \
     --out "${out_dir}/${arr}_stats"

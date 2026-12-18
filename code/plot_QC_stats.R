@@ -1,9 +1,12 @@
-library(tidyverse)
+library(R.utils)
+library(dplyr)
+library(ggplot2)
 
 # define constants
 arr_prefix <- c("Axiom", "GDA", "GSA", "OncoArray")
-arr_size <- c(581424, 1904599, 654027, 499170)
-names(arr_size) <- arr_prefix
+arr_size <- sapply(arr_prefix, function(arr)
+  countLines(paste0("data/genotyping_arrays/", arr, "_genotyped.bim"))
+)
 
 # helper function to read stats outputs
 get_arr_df <- function(arr, ext_type, colname){
@@ -94,33 +97,33 @@ grid_histogram <- function(arr_prefix, ext_type, colname, xlab, bins, xticks, in
 
 # sample-level call rate
 grid_histogram(arr_prefix, ".imiss", "F_MISS",
-               xlab = "Sample-level call rate",
+               xlab = "Sample-level call rate for participant samples (N = 90)",
                bins = seq(0.97, 1, by = 0.001),
                xticks = seq(0.97, 1, by = 0.005),
                inv = TRUE, # 1 - missing rate
-               filename = "figures/fig3-sample_level_call_rate.png"
+               filename = "figures/fig4-sample_level_call_rate.png"
 )
 
 
 # variant-level call rate
 grid_histogram(arr_prefix, ".lmiss", "F_MISS",
-               xlab = "Variant-level call rate",
+               xlab = "Variant-level call rate for participant samples (N = 90)",
                bins = seq(0, 1, by = 0.01),
                xticks = seq(0, 1, by = 0.1),
                # scales = "free_y",
                threshold = 0.95, inv = TRUE,
                log_trf = TRUE,
-               filename = "figures/fig4-variant_level_call_rate.png"
+               filename = "figures/fig5-variant_level_call_rate.png"
 )
 
 
 # minor allele frequency (note: some variants MAF = NA, ignored in plot)
 grid_histogram(arr_prefix, ".frq", "MAF",
-               xlab = "Minor allele frequency",
+               xlab = "Minor allele frequency for participant samples (N = 90)",
                bins = seq(0, 0.5, by = 0.005),
                xticks = seq(0, 0.5, by = 0.05),
                scales = "free_y",
                threshold = 0.01,
                annot_left = FALSE,
-               filename = "figures/fig5-minor_allele_freq.png"
+               filename = "figures/fig3-minor_allele_freq.png"
 )
