@@ -95,6 +95,10 @@ See [`03-genotyping_array_QC_metrics.sh`](code/03-genotyping_array_QC_metrics.sh
 ## Cross-platform genotype concordance
 See code for genotype concordance analysis in `code/04-concordance`. Subfolders and scripts are sequentially numbered in order of execution.
 
+> **Figure 6: Histogram of variant-level concordance from pairwise cross-platform comparison of genotypes**  
+> Genotype concordance was computed for each overlapping variant across 90 participant samples, pairwise among the genomic platforms. Variant-level genotype concordance = total concordant genotypes for the variant / total samples successfully genotyped. A variant-level concordance of 100% is ideal and indicates that a given variant is concordant across all samples evaluated. Conversely, a variant-level concordance of 0% indicates that for all samples in which a given variant was successfully genotyped on both platforms, genotype calls differed between the two platforms. A histogram is shown for each pair of genomic platforms, with variant-level genotype concordance on the x-axis and the proportion of unique overlapping variants in each bin on the y-axis.  
+> ![figure 6](figures/fig6-variant_level_concordance.png)
+
 > **Table 1: Pairwise cross-platform genotype concordance in participant samples (N = 90)**  
 > All values in this table were extracted from `data/concordance/<platform1>_<platform2>_summary.csv` output by the final script in this directory, [`02-comapre_calls.R`](code/04-concordance/04-compare_calls/02-compare_calls.R). 
 > The columns in the table are listed below along with the `desc` for the corresponding entry in the concordance summary output.  

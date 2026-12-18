@@ -378,6 +378,6 @@ for (pair in c(
 # arrange and save histogram panels
 PLOT_SEQ <- c(9,8,5,1,10,7,2,6,3,4)
 plot_grid(plotlist = var_hist_list[PLOT_SEQ], byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
-ggsave("data/concordance/panel_hist_variant_concordance.png", dpi = 300, units = "in", width = 20, height = 8)
+ggsave("figures/fig6-variant_level_concordance.png", dpi = 300, units = "in", width = 20, height = 8)
 plot_grid(plotlist = pt_hist_list[PLOT_SEQ], byrow = TRUE, nrow = 2, labels = "AUTO", label_size = 12)
 ggsave("data/concordance/panel_hist_participant_concordance.png", dpi = 300, units = "in", width = 20, height = 8)
